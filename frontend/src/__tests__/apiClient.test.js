@@ -126,6 +126,23 @@ describe('ApiClient', () => {
     )
   })
 
+  it('createStorage errors carry the install link from the response', async () => {
+    const fetchImpl = mockFetch(
+      {
+        error: 'Install Vizably on your GitHub account',
+        code: 'GITHUB_APP_NOT_INSTALLED',
+        installUrl: 'https://github.com/apps/vizably/installations/new',
+      },
+      { ok: false, status: 403, statusText: 'Forbidden' },
+    )
+    const client = new ApiClient({ fetchImpl })
+
+    await expect(client.createStorage()).rejects.toMatchObject({
+      code: 'GITHUB_APP_NOT_INSTALLED',
+      installUrl: 'https://github.com/apps/vizably/installations/new',
+    })
+  })
+
   it('validateStorage posts provider and storageRef', async () => {
     const fetchImpl = mockFetch({ status: 'loadable' })
     const client = new ApiClient({ fetchImpl })
