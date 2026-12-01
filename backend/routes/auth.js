@@ -27,8 +27,12 @@ function makeAuthRouter({ authService, storageService }) {
     authService.authenticateGitHub({
       failureRedirect: `${frontendOrigin}/connect?provider=github&error=auth_failed`,
     }),
-    (req, res) => {
-      res.redirect(`${frontendOrigin}/connect?provider=github`);
+    async (req, res) => {
+      // Install comes right after authorize for a brand-new user. With the App's
+      // "Request user authorization (OAuth) during installation" setting on,
+      // GitHub sends them back here with a fresh token once it is installed.
+      const installUrl = await authService.getInstallUrlIfNotInstalled(req.user);
+      res.redirect(installUrl || `${frontendOrigin}/connect?provider=github`);
     },
     // Passport reports a failed code-for-token exchange as a bare
     // "Failed to obtain access token" and discards the provider's reason,

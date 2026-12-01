@@ -282,6 +282,29 @@ const AUTHED_USER = {
   storage: null,
 };
 
+test('GitHub callback sends a user without the App installed to the install page', async () => {
+  const installUrl = 'https://github.com/apps/vizably/installations/new';
+  const app = createAuthedApp({
+    user: AUTHED_USER,
+    authService: { getInstallUrlIfNotInstalled: async () => installUrl },
+    storageService: {},
+  });
+  const res = await request(app).get('/api/auth/github/callback');
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.location, installUrl);
+});
+
+test('GitHub callback sends a user with the App installed to Connect', async () => {
+  const app = createAuthedApp({
+    user: AUTHED_USER,
+    authService: { getInstallUrlIfNotInstalled: async () => null },
+    storageService: {},
+  });
+  const res = await request(app).get('/api/auth/github/callback');
+  assert.equal(res.status, 302);
+  assert.match(res.headers.location, /\/connect\?provider=github$/);
+});
+
 test('GET /api/auth/user strips tokens from the response', async () => {
   const app = createAuthedApp({
     user: AUTHED_USER,
