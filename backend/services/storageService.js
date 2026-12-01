@@ -200,7 +200,11 @@ class StorageService {
         description: 'Vizably accessibility scan storage',
       }));
     } catch (err) {
-      throw this._formatGitHubCreateError(err, repoName);
+      const formatted = this._formatGitHubCreateError(err, repoName);
+      if (formatted.code === 'GITHUB_APP_NOT_INSTALLED') {
+        formatted.installUrl = options.installUrl || 'https://github.com/settings/installations';
+      }
+      throw formatted;
     }
 
     const storageRef = {
@@ -627,12 +631,20 @@ class StorageService {
       return formatted;
     }
 
-    if (status === 403) {
+    if (status === 403 && /not accessible by integration|Resource not accessible/i.test(message)) {
+      // The user's token can only create repos on an account where the App is
+      // installed (with Administration: write accepted). New users hit this.
       const formatted = new Error(
-        /not accessible by integration|Resource not accessible/i.test(message)
-          ? 'GitHub App cannot create repositories. Add Repository permissions → Administration: Read and write, accept the permission upgrade on your installation, then sign out and sign in again.'
-          : message || 'GitHub refused to create this repository.',
+        'Install Vizably on your GitHub account so it can create your storage repository. ' +
+          'If it is already installed, accept its pending permission request.',
       );
+      formatted.status = 403;
+      formatted.code = 'GITHUB_APP_NOT_INSTALLED';
+      return formatted;
+    }
+
+    if (status === 403) {
+      const formatted = new Error(message || 'GitHub refused to create this repository.');
       formatted.status = 403;
       formatted.code = 'REPO_CREATE_FORBIDDEN';
       return formatted;

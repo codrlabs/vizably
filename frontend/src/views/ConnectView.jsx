@@ -5,6 +5,27 @@ import { apiClient } from '../lib/apiClient'
 import { PROVIDERS } from '../data/placeholders'
 import { VIZABLY_DEFAULT_STORE_NAME } from '../utils/githubRepoName'
 
+const INSTALL_NOTICE_STYLE = {
+  marginTop: 12,
+  padding: '10px 12px',
+  borderRadius: 'var(--radius-md)',
+  background: 'var(--sev-moderate-bg)',
+  border: '1px solid var(--sev-moderate)',
+  fontSize: 'var(--text-sm)',
+  color: 'var(--text-body)',
+  lineHeight: 1.45,
+}
+
+const LINK_BUTTON_STYLE = {
+  background: 'none',
+  border: 'none',
+  padding: 0,
+  color: 'var(--text-link)',
+  cursor: 'pointer',
+  font: 'inherit',
+  textDecoration: 'underline',
+}
+
 const STATUS_UI = {
   loadable: {
     title: 'Vizably account found',
@@ -108,6 +129,9 @@ export default function ConnectView({
   const [validation, setValidation] = useState(null)
   const [needsInstall, setNeedsInstall] = useState(false)
   const [installUrl, setInstallUrl] = useState(null)
+  // Set when GitHub refuses to create the repo because the App isn't installed
+  // on the user's account yet (every brand-new user).
+  const [installFirstUrl, setInstallFirstUrl] = useState(null)
   const [discovering, setDiscovering] = useState(false)
   // A failed lookup is not "no store": offering Create then makes a second store.
   const [discoveryFailed, setDiscoveryFailed] = useState(false)
@@ -237,6 +261,7 @@ export default function ConnectView({
     setError(null)
     setNeedsInstall(false)
     setInstallUrl(null)
+    setInstallFirstUrl(null)
     try {
       const result = await client.createStorage()
       const ref = storageRefFromHit({ storageRef: result.storageRef })
@@ -260,6 +285,10 @@ export default function ConnectView({
         }
       }
     } catch (err) {
+      if (err.code === 'GITHUB_APP_NOT_INSTALLED') {
+        setInstallFirstUrl(err.installUrl || 'https://github.com/settings/installations')
+        return
+      }
       if (err.storageRef) {
         setCreatedRef(storageRefFromHit({ storageRef: err.storageRef }))
         setNeedsInstall(false)
@@ -495,19 +524,32 @@ export default function ConnectView({
             </p>
           )}
 
+          {installFirstUrl && (
+            <div style={INSTALL_NOTICE_STYLE}>
+              <p style={{ margin: 0 }}>
+                Install Vizably on your GitHub account first. GitHub only lets Vizably create
+                your storage repository after the app is installed there. You can limit it to
+                selected repositories.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                <a
+                  href={installFirstUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--text-link)' }}
+                >
+                  Install Vizably on GitHub
+                </a>
+                {/* A fresh sign-in makes sure the token sees the new installation. */}
+                <button type="button" onClick={handleReconnect} style={LINK_BUTTON_STYLE}>
+                  I&apos;ve installed it — sign in again
+                </button>
+              </div>
+            </div>
+          )}
+
           {needsInstall && (
-            <div
-              style={{
-                marginTop: 12,
-                padding: '10px 12px',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--sev-moderate-bg)',
-                border: '1px solid var(--sev-moderate)',
-                fontSize: 'var(--text-sm)',
-                color: 'var(--text-body)',
-                lineHeight: 1.45,
-              }}
-            >
+            <div style={INSTALL_NOTICE_STYLE}>
               <p style={{ margin: 0 }}>
                 Repository created
                 {createdRef?.full_name ? (
@@ -532,15 +574,7 @@ export default function ConnectView({
                 <button
                   type="button"
                   onClick={handleRefreshAfterInstall}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: 'var(--text-link)',
-                    cursor: 'pointer',
-                    font: 'inherit',
-                    textDecoration: 'underline',
-                  }}
+                  style={LINK_BUTTON_STYLE}
                 >
                   I&apos;ve added it — refresh
                 </button>

@@ -625,7 +625,9 @@ test('createGitHubRepository maps name-taken conflicts', async () => {
   );
 });
 
-test('createGitHubRepository maps Administration permission 403 to REPO_CREATE_FORBIDDEN', async () => {
+test('createGitHubRepository asks a user without the App installed to install it', async () => {
+  // GitHub answers "Resource not accessible by integration" when the App is
+  // not installed on the user's account, which is every brand-new user.
   const storageService = new StorageService();
   const forbidden = new Error('Resource not accessible by integration');
   forbidden.status = 403;
@@ -633,13 +635,19 @@ test('createGitHubRepository maps Administration permission 403 to REPO_CREATE_F
     data: { message: 'Resource not accessible by integration' },
   };
   const client = createMockGitHubClient({ createRepoError: forbidden });
+  const installUrl = 'https://github.com/apps/vizably/installations/new';
   await assert.rejects(
-    () => storageService.createGitHubRepository('vizably-new', { githubUserClient: client }),
+    () =>
+      storageService.createGitHubRepository(
+        'vizably-new',
+        { githubUserClient: client },
+        { installUrl },
+      ),
     (err) => {
-      assert.equal(err.code, 'REPO_CREATE_FORBIDDEN');
+      assert.equal(err.code, 'GITHUB_APP_NOT_INSTALLED');
       assert.equal(err.status, 403);
-      assert.match(err.message, /Administration:\s*Read and write/i);
-      assert.match(err.message, /permission upgrade/i);
+      assert.equal(err.installUrl, installUrl);
+      assert.match(err.message, /install vizably on your github account/i);
       return true;
     },
   );

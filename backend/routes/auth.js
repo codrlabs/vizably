@@ -168,6 +168,8 @@ function makeAuthRouter({ authService, storageService }) {
         code: err.code || undefined,
         // Present when the repo was created but install probing failed.
         storageRef: err.storageRef || undefined,
+        // Present when the App must be installed before a repo can be created.
+        installUrl: err.installUrl || undefined,
       });
     }
   });

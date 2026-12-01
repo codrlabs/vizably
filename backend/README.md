@@ -134,7 +134,7 @@ shared via the repo.
 account you sign in as — not only on an organisation. Repository *creation* goes
 through your user access token, and that token can only act where an
 installation exists, so with the app installed on an org alone the Connect
-screen reports "GitHub App cannot create repositories" even though
+screen asks you to install Vizably on your GitHub account even though
 Administration is granted. The permission is on the app; the missing piece is
 the installation.
 

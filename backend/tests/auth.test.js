@@ -538,21 +538,20 @@ test('POST /api/auth/storage/create returns probe failures without needsInstall'
   assert.match(res.body.error, /do not reinstall/i);
 });
 
-test('POST /api/auth/storage/create returns REPO_CREATE_FORBIDDEN on Administration 403', async () => {
+test('POST /api/auth/storage/create returns the install link when the App is not installed', async () => {
+  const installUrl = 'https://github.com/apps/vizably/installations/new';
   const app = createAuthedApp({
     user: AUTHED_USER,
     authService: {
       clientsFor: async () => ({ githubUserClient: { mock: true } }),
-      getInstallationSetupUrl: async () =>
-        'https://github.com/apps/vizably/installations/new',
+      getInstallationSetupUrl: async () => installUrl,
     },
     storageService: {
       createGitHubRepository: async () => {
-        const err = new Error(
-          'GitHub App cannot create repositories. Add Repository permissions → Administration: Read and write, accept the permission upgrade on your installation, then sign out and sign in again.',
-        );
+        const err = new Error('Install Vizably on your GitHub account so it can create your storage repository.');
         err.status = 403;
-        err.code = 'REPO_CREATE_FORBIDDEN';
+        err.code = 'GITHUB_APP_NOT_INSTALLED';
+        err.installUrl = installUrl;
         throw err;
       },
     },
@@ -561,11 +560,11 @@ test('POST /api/auth/storage/create returns REPO_CREATE_FORBIDDEN on Administrat
     .post('/api/auth/storage/create')
     .send({ name: 'vizably-new' });
   assert.equal(res.status, 403);
-  assert.equal(res.body.code, 'REPO_CREATE_FORBIDDEN');
+  assert.equal(res.body.code, 'GITHUB_APP_NOT_INSTALLED');
+  assert.equal(res.body.installUrl, installUrl);
   assert.equal(res.body.needsInstall, undefined);
   assert.equal(res.body.storageRef, undefined);
-  assert.match(res.body.error, /Administration:\s*Read and write/i);
-  assert.match(res.body.error, /permission upgrade/i);
+  assert.match(res.body.error, /install vizably/i);
 });
 
 test('POST /api/auth/storage/validate requires provider and storageRef', async () => {
