@@ -1738,6 +1738,7 @@ test('discoverAccountStores rethrows a rate limit hit while validating a listed 
           err.status = 403;
           throw err;
         },
+        getContent: async () => ({ data: [{ name: 'vizably.json', type: 'file' }] }),
         listForAuthenticatedUser: async () => ({
           data: [
             {
@@ -1748,6 +1749,76 @@ test('discoverAccountStores rethrows a rate limit hit while validating a listed 
             },
           ],
         }),
+      },
+    },
+  };
+
+  await assert.rejects(
+    () =>
+      storageService.discoverAccountStores('github', {
+        githubClient: octokit,
+        githubUserClient: octokit,
+      }),
+    /rate limit/i,
+  );
+});
+
+test('discoverAccountStores runs the full check only on listed repos with a manifest', async () => {
+  // Regression (#147): every listed repo got the full fit-check (5+ calls),
+  // one at a time, which ran past Vercel's 60s limit for big accounts.
+  const storageService = new StorageService();
+  const fullChecks = [];
+  const octokit = {
+    rest: {
+      users: { getAuthenticated: async () => ({ data: { login: 'sam' } }) },
+      repos: {
+        listForAuthenticatedUser: async () => ({
+          data: Array.from({ length: 25 }, (_, n) => ({
+            node_id: `R_${n}`,
+            full_name: `sam/repo-${n}`,
+            private: true,
+            html_url: `https://github.com/sam/repo-${n}`,
+          })),
+        }),
+        getContent: async ({ repo }) => {
+          if (repo === 'repo-7' || repo === 'repo-19') {
+            return { data: [{ name: 'vizably.json', type: 'file' }] };
+          }
+          return { data: [{ name: 'README.md', type: 'file' }] };
+        },
+        get: async ({ repo }) => {
+          if (repo === 'viz_scans') throw notFound();
+          fullChecks.push(repo);
+          throw notFound();
+        },
+      },
+    },
+  };
+
+  await storageService.discoverAccountStores('github', {
+    githubClient: octokit,
+    githubUserClient: octokit,
+  });
+  assert.deepEqual(fullChecks.sort(), ['repo-19', 'repo-7']);
+});
+
+test('discoverAccountStores rethrows a rate limit hit while checking a repo root', async () => {
+  const storageService = new StorageService();
+  const octokit = {
+    rest: {
+      users: { getAuthenticated: async () => ({ data: { login: 'sam' } }) },
+      repos: {
+        get: async () => {
+          throw notFound();
+        },
+        listForAuthenticatedUser: async () => ({
+          data: [{ node_id: 'R_one', full_name: 'sam/vizably-scans', private: true, html_url: '' }],
+        }),
+        getContent: async () => {
+          const err = new Error('You have exceeded a secondary rate limit.');
+          err.status = 403;
+          throw err;
+        },
       },
     },
   };

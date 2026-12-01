@@ -251,6 +251,31 @@ describe('ConnectView', () => {
     expect(onCancel).toHaveBeenCalledWith(true)
   })
 
+  it('offers a retry, never create, when discovery fails', async () => {
+    // Regression (#147): a timed-out discovery looked like "no store" and
+    // offered Create, which would make a second store.
+    const timeout = new Error('HTTP 504: ')
+    timeout.status = 504
+    const client = mockClient({
+      discoverStorages: vi
+        .fn()
+        .mockRejectedValueOnce(timeout)
+        .mockResolvedValueOnce({ provider: 'github', stores: [STORE], source: 'list' }),
+    })
+
+    render(
+      <ConnectView provider="github" onDone={vi.fn()} onCancel={vi.fn()} client={client} />,
+    )
+
+    expect(await screen.findByText(/took too long/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /set up vizably storage/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }))
+
+    expect(await screen.findByText('Vizably account found')).toBeInTheDocument()
+    expect(client.discoverStorages).toHaveBeenCalledTimes(2)
+    expect(client.createStorage).not.toHaveBeenCalled()
+  })
+
   it('shows install hop when create returns needsInstall', async () => {
     const client = mockClient({
       discoverStorages: vi.fn().mockResolvedValue({

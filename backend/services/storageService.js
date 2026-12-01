@@ -352,24 +352,41 @@ class StorageService {
       }
     }
 
+    // Only a repo with a manifest at its root can be a store, so check that
+    // first with one call per repo, 10 repos at a time, and run the full
+    // fit-check (5+ calls) only on the hits. Running the full check on every
+    // repo one by one went past Vercel's 60s limit for big accounts (#147).
+    // At around 900 repos this still hits GitHub's per-minute request limit;
+    // GraphQL can check 100 repos per call if accounts get that big.
+    const reader = clients.githubClient ?? octokit;
     const repos = await this.listGitHubRepos(octokit);
     const stores = [];
-    for (const repo of repos) {
-      try {
-        const hit = await consider({
-          id: repo.id,
-          full_name: repo.full_name,
-          html_url: repo.html_url,
-        });
-        if (hit) {
-          stores.push(hit);
-        }
-      } catch (err) {
-        if (isGitHubRateLimit(err)) {
-          throw err;
-        }
-        // Skip repos we cannot inspect.
-      }
+    for (let i = 0; i < repos.length; i += 10) {
+      const hits = await Promise.all(
+        repos.slice(i, i + 10).map(async (repo) => {
+          try {
+            const [repoOwner, repoName] = repo.full_name.split('/');
+            const root = await this._listGitHubDirectory(reader, repoOwner, repoName, '');
+            const hasManifest = root.some(
+              (entry) => entry.name === MANIFEST_PATH || entry.name === LEGACY_MANIFEST_PATH,
+            );
+            if (!hasManifest) {
+              return null;
+            }
+            return await consider({
+              id: repo.id,
+              full_name: repo.full_name,
+              html_url: repo.html_url,
+            });
+          } catch (err) {
+            if (isGitHubRateLimit(err)) {
+              throw err;
+            }
+            return null; // Skip repos we cannot inspect.
+          }
+        }),
+      );
+      stores.push(...hits.filter(Boolean));
     }
     return { provider: 'github', stores, source: 'list' };
   }

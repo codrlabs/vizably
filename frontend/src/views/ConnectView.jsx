@@ -109,6 +109,8 @@ export default function ConnectView({
   const [needsInstall, setNeedsInstall] = useState(false)
   const [installUrl, setInstallUrl] = useState(null)
   const [discovering, setDiscovering] = useState(false)
+  // A failed lookup is not "no store": offering Create then makes a second store.
+  const [discoveryFailed, setDiscoveryFailed] = useState(false)
   const [creating, setCreating] = useState(false)
   const [validating, setValidating] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -125,7 +127,7 @@ export default function ConnectView({
   const proposedAction = statusUi?.action ?? null
   const canWrite = validation?.capabilities?.canWrite !== false
   const initBlocked = proposedAction === 'init' && validation && !canWrite
-  const emptyAccount = stores.length === 0 && !createdRef
+  const emptyAccount = stores.length === 0 && !createdRef && !discoveryFailed
   const ambiguous = stores.length > 1 && !createdRef
 
   const confirmBlocked =
@@ -140,10 +142,11 @@ export default function ConnectView({
 
   const confirmLabel = useMemo(() => {
     if (needsReconnect) return 'Reconnect GitHub'
+    if (discoveryFailed) return 'Try again'
     if (emptyAccount) return 'Set up Vizably storage'
     if (statusUi?.button) return statusUi.button
     return 'Continue'
-  }, [needsReconnect, emptyAccount, statusUi])
+  }, [needsReconnect, discoveryFailed, emptyAccount, statusUi])
 
   const runValidation = useCallback(
     async (storageRef) => {
@@ -172,6 +175,7 @@ export default function ConnectView({
   const loadDiscovery = useCallback(async () => {
     if (!isGitHub) return []
     setDiscovering(true)
+    setDiscoveryFailed(false)
     setError(null)
     setNeedsReconnect(false)
     try {
@@ -186,10 +190,13 @@ export default function ConnectView({
     } catch (err) {
       const lost = isGitHubAccessLost(err)
       setNeedsReconnect(lost)
+      setDiscoveryFailed(true)
       setError(
         lost
           ? 'GitHub access was revoked. Reconnect to authorize Vizably again.'
-          : err.message || 'Failed to look up Vizably storage',
+          : err.status === 504
+            ? 'Looking for your Vizably storage took too long.'
+            : err.message || 'Failed to look up Vizably storage',
       )
       setStores([])
       setSelectedId('')
@@ -298,6 +305,10 @@ export default function ConnectView({
   const handleConfirm = async () => {
     if (needsReconnect) {
       await handleReconnect()
+      return
+    }
+    if (discoveryFailed) {
+      await loadDiscovery()
       return
     }
     if (emptyAccount) {
@@ -415,6 +426,11 @@ export default function ConnectView({
           {discovering ? (
             <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', margin: 0 }}>
               Looking for Vizably storage…
+            </p>
+          ) : discoveryFailed ? (
+            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
+              We couldn&apos;t check your GitHub repositories for Vizably storage, so nothing
+              was created. Try again.
             </p>
           ) : emptyAccount ? (
             <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
@@ -611,7 +627,7 @@ export default function ConnectView({
               creating ||
               confirming ||
               validating ||
-              (needsReconnect || emptyAccount ? false : confirmBlocked)
+              (needsReconnect || discoveryFailed || emptyAccount ? false : confirmBlocked)
             }
             onClick={handleConfirm}
             iconRight={Ico(needsReconnect ? 'Github' : 'ArrowRight', 17, '#fff')}
