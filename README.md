@@ -227,10 +227,8 @@ See [`docs/README.md`](docs/README.md) for an index. Highlights:
 
 ## 🤝 Contributing
 
-1. Fork the repository
-2. Create a feature branch from `main`
-3. Commit your changes
-4. Open a Pull Request
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to claim an issue, set up,
+test, and open a pull request.
 
 ## 📋 Accessibility Standards
 
