@@ -145,8 +145,9 @@ for review yet, open it as a draft.
 
 - **Title**: same format as a commit message.
 - **Description**: what you changed and why, how you tested it, and
-  screenshots for UI changes. Add `Closes #<issue number>` so the issue
-  closes when your pull request is merged.
+  screenshots for UI changes. If you used AI tools, say how (see
+  [Using AI tools](#using-ai-tools)). Add `Closes #<issue number>` so the
+  issue closes when your pull request is merged.
 - **Scope**: only the changes for your issue. Leave refactors and formatting
   changes to unrelated files for a separate pull request.
 
@@ -164,6 +165,30 @@ git push --force-with-lease
 [`docs/guides/workflow.md`](docs/guides/workflow.md) covers more Git
 situations, including how to fix a branch that picked up another branch's
 commits.
+
+## Using AI tools
+
+You can use AI tools, as long as you follow the Codrlabs guidelines:
+[AI assistance](https://open.codrlabs.com/ai/) and
+[AI in contributions](https://open.codrlabs.com/ai/contributing/). The main
+rules are:
+
+- **You own what you submit.** Be ready to explain any line in review: how it
+  works, why it's correct, and what happens on bad input.
+- **Say how you used AI** in a line or two of the pull request description.
+  For example: "Used an assistant to draft the test fixtures; the storage
+  changes are mine."
+- **Don't submit code you haven't read.** A pull request that an agent wrote
+  and that you can't walk a reviewer through will be sent back.
+- **Check dependencies and security-sensitive code yourself.** Make sure every
+  new package exists and is the one you meant. Take extra care with input
+  handling, sign-in, file access and anything that writes to a user's
+  storage.
+- **Keep private material out of AI tools**, including tokens, `.env` values
+  and private repository content.
+
+If you're learning, for example on a `good first issue`, write the core logic
+yourself and use AI to understand the code, not to write it.
 
 ## Documentation
 
