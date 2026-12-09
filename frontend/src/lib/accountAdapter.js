@@ -30,7 +30,9 @@ export function toShellUser(apiUser) {
   if (!apiUser) return null
   return {
     name: apiUser.displayName || apiUser.username || 'User',
+    username: apiUser.username || '',
     email: apiUser.email || '',
+    avatarUrl: apiUser.avatarUrl || null,
   }
 }
 

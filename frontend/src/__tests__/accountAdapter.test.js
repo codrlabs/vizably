@@ -19,16 +19,25 @@ describe('accountAdapter', () => {
       email: 'sam@example.com',
     })).toEqual({
       name: 'Samuel',
+      username: 'sam',
       email: 'sam@example.com',
+      avatarUrl: null,
     })
   })
 
   it('toShellUser falls back to username and returns null for missing user', () => {
     expect(toShellUser({ username: 'sam' })).toEqual({
       name: 'sam',
+      username: 'sam',
       email: '',
+      avatarUrl: null,
     })
     expect(toShellUser(null)).toBeNull()
+  })
+
+  it('toShellUser keeps the GitHub avatar URL', () => {
+    expect(toShellUser({ username: 'sam', avatarUrl: 'https://avatars.example/sam.png' }))
+      .toMatchObject({ username: 'sam', avatarUrl: 'https://avatars.example/sam.png' })
   })
 
   it('toSavedScans maps index entries to dashboard rows', () => {

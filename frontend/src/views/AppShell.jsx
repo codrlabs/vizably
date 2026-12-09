@@ -70,7 +70,12 @@ export default function AppShell({ children, route, onNav, authed, user, theme, 
               border: route === 'account' ? '2px solid var(--accent)' : '1px solid var(--border-default)',
               background: 'var(--accent-subtle)', color: 'var(--accent)', cursor: 'pointer',
               font: 'var(--font-sans)', fontWeight: 'var(--weight-bold)', fontSize: 'var(--text-sm)',
-            }}>{initials}</button>
+              padding: 0, overflow: 'hidden',
+            }}>
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+              ) : initials}
+            </button>
           )}
         </nav>
       </header>
