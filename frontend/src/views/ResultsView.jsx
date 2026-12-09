@@ -3,12 +3,18 @@ import { Badge, Button, Card, ProblemRow, ScoreDial, SeverityBadge } from '../de
 import { Ico } from '../lib/icons'
 
 /** Results view — score summary + category sections + what's good. */
-export default function ResultsView({ data, onOpenProblem, scanId, onDelete }) {
+export default function ResultsView({ data, onOpenProblem, scanId, onDelete, scannedAt = null }) {
   const total = data.categories.reduce((n, c) => n + c.problems.length, 0)
   const canDelete = Boolean(scanId && onDelete)
   const [confirming, setConfirming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState(null)
+
+  // W3C report-template practice: a printed report states the date, the tool
+  // and the URL reviewed. Saved scans carry their scan time; a live scan was
+  // performed "now".
+  const footerDate = (scannedAt ? new Date(scannedAt) : new Date())
+    .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
   const handleDelete = async () => {
     if (!canDelete || deleting) return
@@ -185,6 +191,14 @@ export default function ResultsView({ data, onOpenProblem, scanId, onDelete }) {
           </Card>
         </section>
       )}
+
+      {/* Print-only footer: the W3C report template asks a report to state the
+          date, the tool and the URL reviewed. Hidden on screen, repeated at
+          the bottom of every printed page via position: fixed. */}
+      <div className="print-footer">
+        Automated scan of {data.url} with Vizably (vizably.vercel.app) on {footerDate}. Tools can’t
+        check everything automatically, so some checks still need a person.
+      </div>
     </div>
   )
 }
