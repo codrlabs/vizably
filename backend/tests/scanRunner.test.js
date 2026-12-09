@@ -92,6 +92,42 @@ test('run navigates, injects axe, transforms, and closes the browser', async () 
   ]);
 });
 
+test('run asks axe for violations and incomplete, keeping rule titles without per-node payloads', async () => {
+  const { puppeteer, browser, page } = createMockPuppeteer();
+  let axeCall = null;
+  page.evaluate = async (fn) => {
+    const vm = require('node:vm');
+    const fakeAxe = {
+      run: (...args) => {
+        axeCall = args;
+        const callback = args[args.length - 1];
+        callback(null, { violations: [], passes: [], incomplete: [] });
+      },
+    };
+    await vm.runInNewContext(`(${fn.toString()})()`, {
+      axe: fakeAxe,
+      document: {},
+      Promise,
+    });
+    return { violations: [], passes: [], incomplete: [] };
+  };
+
+  const runner = new ScanRunner({
+    puppeteer,
+    axe: { source: '/* axe-source */' },
+    transform: (raw) => ({ problems: {}, whatsGood: [] }),
+    validate: () => ({ ok: true, url: new URL('https://example.com') }),
+  });
+  await runner.run('https://example.com');
+
+  assert.ok(axeCall, 'axe.run was invoked');
+  // The options object is built inside the vm sandbox, so its prototype chain
+  // differs from this realm — compare fields, not deepStrictEqual.
+  const options = JSON.parse(JSON.stringify(axeCall[1]));
+  assert.deepEqual(options, { resultTypes: ['violations', 'incomplete'] });
+  assert.equal(browser.closed, true);
+});
+
 test('run returns null and still closes the browser when evaluate fails', async () => {
   const { puppeteer, browser } = createMockPuppeteer({
     evaluateError: new Error('axe blew up'),
