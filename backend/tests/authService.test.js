@@ -164,6 +164,35 @@ test('clientsFor builds githubClient only when token present', async () => {
   assert.equal('driveClient' in withGitHub, false);
 });
 
+test('getInstallUrlIfNotInstalled returns the install page only when nothing is installed', async () => {
+  const authService = new AuthService({
+    sessionSecret: TEST_SESSION_SECRET,
+    encryptionKey: TEST_ENCRYPTION_KEY,
+  });
+  const installUrl = 'https://github.com/apps/vizably/installations/new';
+  authService.getInstallationSetupUrl = async () => installUrl;
+  const withInstallCount = (total_count) => () => ({
+    rest: { apps: { listInstallationsForAuthenticatedUser: async () => ({ data: { total_count } }) } },
+  });
+
+  authService.getGitHubClient = withInstallCount(0);
+  assert.equal(await authService.getInstallUrlIfNotInstalled({}), installUrl);
+
+  authService.getGitHubClient = withInstallCount(2);
+  assert.equal(await authService.getInstallUrlIfNotInstalled({}), null);
+
+  // A failed check must not block sign-in.
+  authService.getGitHubClient = () => {
+    throw new Error('GitHub access token is not available for this user');
+  };
+  assert.equal(await authService.getInstallUrlIfNotInstalled({}), null);
+
+  // Without the App's slug there is no useful page to send them to.
+  authService.getGitHubClient = withInstallCount(0);
+  authService.getInstallationSetupUrl = async () => 'https://github.com/settings/installations';
+  assert.equal(await authService.getInstallUrlIfNotInstalled({}), null);
+});
+
 test('getInstallationClientForRepo rejects when user cannot access the repo', async () => {
   const authService = new AuthService({
     sessionSecret: TEST_SESSION_SECRET,

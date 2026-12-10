@@ -6,8 +6,7 @@ import { Ico, GoogleMark } from '../lib/icons'
  * identify you; saved scans live in YOUR own storage (a private repo or
  * your Drive), never on vizably's servers.
  *
- * NOTE: real OAuth is not wired yet — `onAuth(provider)` continues the
- * placeholder flow into ConnectView.
+ * `onAuth(provider)` starts the real OAuth redirect (see App.jsx).
  */
 export default function SignInView({ onNav, onAuth }) {
   const Provider = ({ id, icon, label, sub }) => (
