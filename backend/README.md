@@ -100,7 +100,10 @@ shared via the repo.
 **Local dev (do this now)**
 
 1. GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App**.
-2. Set **Callback URL** to `http://localhost:3000/api/auth/github/callback`.
+2. Set **Callback URL** to `http://localhost:3000/api/auth/github/callback`,
+   and tick **Request user authorization (OAuth) during installation**. A user
+   with nothing installed is sent to the install page right after signing in,
+   and this setting is what brings them back to Vizably afterwards.
 3. Under **Permissions**, grant at least:
    - **Contents: Read & write**
    - **Metadata: Read**
@@ -134,7 +137,7 @@ shared via the repo.
 account you sign in as — not only on an organisation. Repository *creation* goes
 through your user access token, and that token can only act where an
 installation exists, so with the app installed on an org alone the Connect
-screen reports "GitHub App cannot create repositories" even though
+screen asks you to install Vizably on your GitHub account even though
 Administration is granted. The permission is on the app; the missing piece is
 the installation.
 
@@ -174,15 +177,19 @@ it rather than an individual.
 | Homepage URL | `https://vizably.vercel.app` |
 | Permissions | `Contents: rw`, `Metadata: r`, `Administration: rw` |
 | Where can this app be installed? | **Any account** |
+| Request user authorization (OAuth) during installation | **On** |
 | Expire user authorization tokens | **Off** |
 | Webhook | **Inactive** |
 
-Three of those are easy to get wrong, and each fails in a way that does not
+Four of those are easy to get wrong, and each fails in a way that does not
 point at itself:
 
 - **"Any account"**, not "Only on this account". Vizably's whole model is users
   connecting storage they own, so restricting installation to the org locks out
   every external user. It only surfaces when someone outside codrlabs tries.
+- **OAuth during installation on.** A new user is sent to the install page
+  right after signing in. Without this setting GitHub leaves them on its own
+  installation page afterwards instead of sending them back to Vizably.
 - **Token expiry off.** GitHub defaults it *on*, which issues 8-hour user tokens
   plus a `refresh_token`. Vizably discards the refresh token — see the
   `_refreshToken` parameter in `authService.registerStrategies` — so expiring

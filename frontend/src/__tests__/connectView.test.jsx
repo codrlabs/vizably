@@ -251,6 +251,61 @@ describe('ConnectView', () => {
     expect(onCancel).toHaveBeenCalledWith(true)
   })
 
+  it('offers a retry, never create, when discovery fails', async () => {
+    // Regression (#147): a timed-out discovery looked like "no store" and
+    // offered Create, which would make a second store.
+    const timeout = new Error('HTTP 504: ')
+    timeout.status = 504
+    const client = mockClient({
+      discoverStorages: vi
+        .fn()
+        .mockRejectedValueOnce(timeout)
+        .mockResolvedValueOnce({ provider: 'github', stores: [STORE], source: 'list' }),
+    })
+
+    render(
+      <ConnectView provider="github" onDone={vi.fn()} onCancel={vi.fn()} client={client} />,
+    )
+
+    expect(await screen.findByText(/took too long/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /set up vizably storage/i })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /try again/i }))
+
+    expect(await screen.findByText('Vizably account found')).toBeInTheDocument()
+    expect(client.discoverStorages).toHaveBeenCalledTimes(2)
+    expect(client.createStorage).not.toHaveBeenCalled()
+  })
+
+  it('asks a new user to install the App when GitHub refuses to create the repo', async () => {
+    const onReconnect = vi.fn()
+    const notInstalled = new Error('Install Vizably on your GitHub account so it can create your storage repository.')
+    notInstalled.status = 403
+    notInstalled.code = 'GITHUB_APP_NOT_INSTALLED'
+    notInstalled.installUrl = 'https://github.com/apps/vizably/installations/new'
+    const client = mockClient({
+      discoverStorages: vi.fn().mockResolvedValue({ provider: 'github', stores: [], source: 'list' }),
+      createStorage: vi.fn().mockRejectedValue(notInstalled),
+    })
+
+    render(
+      <ConnectView
+        provider="github"
+        onDone={vi.fn()}
+        onCancel={vi.fn()}
+        onReconnect={onReconnect}
+        client={client}
+      />,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /set up vizably storage/i }))
+
+    const link = await screen.findByRole('link', { name: /install vizably on github/i })
+    expect(link).toHaveAttribute('href', 'https://github.com/apps/vizably/installations/new')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /installed it — sign in again/i }))
+    await waitFor(() => expect(onReconnect).toHaveBeenCalled())
+  })
+
   it('shows install hop when create returns needsInstall', async () => {
     const client = mockClient({
       discoverStorages: vi.fn().mockResolvedValue({

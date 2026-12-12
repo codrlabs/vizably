@@ -43,6 +43,7 @@ export class ApiClient {
       let message = `HTTP ${res.status}: ${res.statusText}`
       let code
       let storageRef
+      let installUrl
       try {
         const body = await res.json()
         if (body?.error) {
@@ -54,6 +55,9 @@ export class ApiClient {
         if (body?.storageRef) {
           storageRef = body.storageRef
         }
+        if (body?.installUrl) {
+          installUrl = body.installUrl
+        }
       } catch {
         // Non-JSON error bodies fall back to status text.
       }
@@ -61,6 +65,7 @@ export class ApiClient {
       err.status = res.status
       if (code) err.code = code
       if (storageRef) err.storageRef = storageRef
+      if (installUrl) err.installUrl = installUrl
       throw err
     }
 

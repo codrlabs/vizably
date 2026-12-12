@@ -202,6 +202,31 @@ class AuthService {
     return installUrl;
   }
 
+  /**
+   * The App's install page when the user has no installation of it at all (a
+   * brand-new user), so sign-in can send them there next. Null when they have
+   * one, or when the check fails: sign-in must not break on it, and Connect
+   * still asks them to install if creating the store is refused.
+   *
+   * @param {object} user
+   * @returns {Promise<string | null>}
+   */
+  async getInstallUrlIfNotInstalled(user) {
+    try {
+      const { data } = await this.getGitHubClient(user).rest.apps.listInstallationsForAuthenticatedUser(
+        { per_page: 1 },
+      );
+      if (data.total_count > 0) {
+        return null;
+      }
+      const installUrl = await this.getInstallationSetupUrl();
+      // The generic fallback page lists nothing for a new user, so skip it.
+      return installUrl.includes('/apps/') ? installUrl : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** @param {string} fullName owner/repo */
   async _installationSetupMessage(fullName) {
     const installUrl = await this.getInstallationSetupUrl();

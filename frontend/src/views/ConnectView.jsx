@@ -5,6 +5,27 @@ import { apiClient } from '../lib/apiClient'
 import { PROVIDERS } from '../data/placeholders'
 import { VIZABLY_DEFAULT_STORE_NAME } from '../utils/githubRepoName'
 
+const INSTALL_NOTICE_STYLE = {
+  marginTop: 12,
+  padding: '10px 12px',
+  borderRadius: 'var(--radius-md)',
+  background: 'var(--sev-moderate-bg)',
+  border: '1px solid var(--sev-moderate)',
+  fontSize: 'var(--text-sm)',
+  color: 'var(--text-body)',
+  lineHeight: 1.45,
+}
+
+const LINK_BUTTON_STYLE = {
+  background: 'none',
+  border: 'none',
+  padding: 0,
+  color: 'var(--text-link)',
+  cursor: 'pointer',
+  font: 'inherit',
+  textDecoration: 'underline',
+}
+
 const STATUS_UI = {
   loadable: {
     title: 'Vizably account found',
@@ -108,7 +129,12 @@ export default function ConnectView({
   const [validation, setValidation] = useState(null)
   const [needsInstall, setNeedsInstall] = useState(false)
   const [installUrl, setInstallUrl] = useState(null)
+  // Set when GitHub refuses to create the repo because the App isn't installed
+  // on the user's account yet (every brand-new user).
+  const [installFirstUrl, setInstallFirstUrl] = useState(null)
   const [discovering, setDiscovering] = useState(false)
+  // A failed lookup is not "no store": offering Create then makes a second store.
+  const [discoveryFailed, setDiscoveryFailed] = useState(false)
   const [creating, setCreating] = useState(false)
   const [validating, setValidating] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -125,7 +151,7 @@ export default function ConnectView({
   const proposedAction = statusUi?.action ?? null
   const canWrite = validation?.capabilities?.canWrite !== false
   const initBlocked = proposedAction === 'init' && validation && !canWrite
-  const emptyAccount = stores.length === 0 && !createdRef
+  const emptyAccount = stores.length === 0 && !createdRef && !discoveryFailed
   const ambiguous = stores.length > 1 && !createdRef
 
   const confirmBlocked =
@@ -140,10 +166,11 @@ export default function ConnectView({
 
   const confirmLabel = useMemo(() => {
     if (needsReconnect) return 'Reconnect GitHub'
+    if (discoveryFailed) return 'Try again'
     if (emptyAccount) return 'Set up Vizably storage'
     if (statusUi?.button) return statusUi.button
     return 'Continue'
-  }, [needsReconnect, emptyAccount, statusUi])
+  }, [needsReconnect, discoveryFailed, emptyAccount, statusUi])
 
   const runValidation = useCallback(
     async (storageRef) => {
@@ -172,6 +199,7 @@ export default function ConnectView({
   const loadDiscovery = useCallback(async () => {
     if (!isGitHub) return []
     setDiscovering(true)
+    setDiscoveryFailed(false)
     setError(null)
     setNeedsReconnect(false)
     try {
@@ -186,10 +214,13 @@ export default function ConnectView({
     } catch (err) {
       const lost = isGitHubAccessLost(err)
       setNeedsReconnect(lost)
+      setDiscoveryFailed(true)
       setError(
         lost
           ? 'GitHub access was revoked. Reconnect to authorize Vizably again.'
-          : err.message || 'Failed to look up Vizably storage',
+          : err.status === 504
+            ? 'Looking for your Vizably storage took too long.'
+            : err.message || 'Failed to look up Vizably storage',
       )
       setStores([])
       setSelectedId('')
@@ -230,6 +261,7 @@ export default function ConnectView({
     setError(null)
     setNeedsInstall(false)
     setInstallUrl(null)
+    setInstallFirstUrl(null)
     try {
       const result = await client.createStorage()
       const ref = storageRefFromHit({ storageRef: result.storageRef })
@@ -253,6 +285,10 @@ export default function ConnectView({
         }
       }
     } catch (err) {
+      if (err.code === 'GITHUB_APP_NOT_INSTALLED') {
+        setInstallFirstUrl(err.installUrl || 'https://github.com/settings/installations')
+        return
+      }
       if (err.storageRef) {
         setCreatedRef(storageRefFromHit({ storageRef: err.storageRef }))
         setNeedsInstall(false)
@@ -298,6 +334,10 @@ export default function ConnectView({
   const handleConfirm = async () => {
     if (needsReconnect) {
       await handleReconnect()
+      return
+    }
+    if (discoveryFailed) {
+      await loadDiscovery()
       return
     }
     if (emptyAccount) {
@@ -416,6 +456,11 @@ export default function ConnectView({
             <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', margin: 0 }}>
               Looking for Vizably storage…
             </p>
+          ) : discoveryFailed ? (
+            <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
+              We couldn&apos;t check your GitHub repositories for Vizably storage, so nothing
+              was created. Try again.
+            </p>
           ) : emptyAccount ? (
             <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-body)', margin: 0, lineHeight: 1.5 }}>
               No Vizably account store yet. We&apos;ll create{' '}
@@ -479,19 +524,32 @@ export default function ConnectView({
             </p>
           )}
 
+          {installFirstUrl && (
+            <div style={INSTALL_NOTICE_STYLE}>
+              <p style={{ margin: 0 }}>
+                Install Vizably on your GitHub account first. GitHub only lets Vizably create
+                your storage repository after the app is installed there. You can limit it to
+                selected repositories.
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                <a
+                  href={installFirstUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--text-link)' }}
+                >
+                  Install Vizably on GitHub
+                </a>
+                {/* A fresh sign-in makes sure the token sees the new installation. */}
+                <button type="button" onClick={handleReconnect} style={LINK_BUTTON_STYLE}>
+                  I&apos;ve installed it — sign in again
+                </button>
+              </div>
+            </div>
+          )}
+
           {needsInstall && (
-            <div
-              style={{
-                marginTop: 12,
-                padding: '10px 12px',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--sev-moderate-bg)',
-                border: '1px solid var(--sev-moderate)',
-                fontSize: 'var(--text-sm)',
-                color: 'var(--text-body)',
-                lineHeight: 1.45,
-              }}
-            >
+            <div style={INSTALL_NOTICE_STYLE}>
               <p style={{ margin: 0 }}>
                 Repository created
                 {createdRef?.full_name ? (
@@ -516,15 +574,7 @@ export default function ConnectView({
                 <button
                   type="button"
                   onClick={handleRefreshAfterInstall}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    padding: 0,
-                    color: 'var(--text-link)',
-                    cursor: 'pointer',
-                    font: 'inherit',
-                    textDecoration: 'underline',
-                  }}
+                  style={LINK_BUTTON_STYLE}
                 >
                   I&apos;ve added it — refresh
                 </button>
@@ -611,7 +661,7 @@ export default function ConnectView({
               creating ||
               confirming ||
               validating ||
-              (needsReconnect || emptyAccount ? false : confirmBlocked)
+              (needsReconnect || discoveryFailed || emptyAccount ? false : confirmBlocked)
             }
             onClick={handleConfirm}
             iconRight={Ico(needsReconnect ? 'Github' : 'ArrowRight', 17, '#fff')}
