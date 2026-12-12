@@ -161,10 +161,20 @@ class ScanRunner {
       await page.addScriptTag({ content: this.axe.source });
       const axeResults = await page.evaluate(() => {
         return new Promise((resolve) => {
-          axe.run((err, results) => {
-            if (err) throw err;
-            resolve(results);
-          });
+          // Ask axe for the result types we actually use: `violations` (the
+          // problems) and `incomplete` (the needs-review items). Passes and
+          // inapplicable rules keep their rule-level titles (whatsGood only
+          // reads `passes[].help`/`description`/`id`) but drop their per-node
+          // payloads, so large pages no longer ship every passing element
+          // back from Chromium.
+          axe.run(
+            document,
+            { resultTypes: ['violations', 'incomplete'] },
+            (err, results) => {
+              if (err) throw err;
+              resolve(results);
+            },
+          );
         });
       });
 
