@@ -336,8 +336,25 @@ html, body { margin: 0; height: 100%; background: var(--bg-subtle); }
 /* Keep code panels dark in dark mode regardless of token ramp */
 [data-theme="dark"] pre { background: #0f1620 !important; color: #e6edf3 !important; border-color: #222c38 !important; }
 
+/* Print-only report footer: hidden on screen, repeated at the bottom of
+   every printed page (position: fixed repeats per page in Chrome/Firefox). */
+.print-footer { display: none; }
+
 @media print {
   header, footer, [data-noprint] { display: none !important; }
   html, body, #root { height: auto; background: #fff; }
   @page { margin: 16mm; }
+  .print-footer {
+    display: block;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 8px 16mm;
+    border-top: 1px solid #ddd;
+    background: #fff;
+    font-size: 10px;
+    line-height: 1.5;
+    color: #444;
+  }
 }

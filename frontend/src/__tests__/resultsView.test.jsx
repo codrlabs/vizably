@@ -80,4 +80,14 @@ describe('ResultsView', () => {
     render(<ResultsView data={none} onOpenProblem={() => {}} />)
     expect(screen.queryByText('Needs manual review')).not.toBeInTheDocument()
   })
+
+  it('renders the print-only footer with the URL and the saved scan date', () => {
+    render(
+      <ResultsView data={vm} onOpenProblem={() => {}} scannedAt="2026-12-09T10:00:00Z" />,
+    )
+    const footer = document.querySelector('.print-footer')
+    expect(footer).toBeInTheDocument()
+    expect(footer.textContent).toContain('https://example.com')
+    expect(footer.textContent).toContain('9 Dec 2026')
+  })
 })

@@ -99,6 +99,7 @@ function ResultsRoute({ scan, onOpenProblem, onDelete }) {
 function SavedScanFetcher({ scanId, onOpenProblem, onDelete }) {
   const navigate = useNavigate()
   const [viewModel, setViewModel] = useState(null)
+  const [savedScannedAt, setSavedScannedAt] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -109,6 +110,7 @@ function SavedScanFetcher({ scanId, onOpenProblem, onDelete }) {
       .then((payload) => {
         if (cancelled) return
         setViewModel(toScanViewModel(payload.result, payload.url))
+        setSavedScannedAt(payload.scannedAt)
       })
       .catch((err) => {
         if (cancelled) return
@@ -149,6 +151,7 @@ function SavedScanFetcher({ scanId, onOpenProblem, onDelete }) {
       onOpenProblem={onOpenProblem}
       scanId={scanId}
       onDelete={onDelete}
+      scannedAt={savedScannedAt}
     />
   )
 }
