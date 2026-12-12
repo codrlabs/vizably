@@ -227,7 +227,7 @@ export default function DashboardView({ onNav, onOpen, onDelete, onDeleteMany, s
             font: 'var(--font-label)', color: 'var(--accent)', letterSpacing: '0.08em',
             textTransform: 'uppercase', fontSize: 'var(--text-xs)', marginBottom: 6,
           }}>
-            Signed in as {user?.email || 'your account'}
+            Signed in as {user?.username ? `@${user.username}` : 'your account'}
           </div>
           <h1 style={{ fontSize: 'var(--text-xl)', margin: 0 }}>Your scans</h1>
         </div>
@@ -276,7 +276,7 @@ export default function DashboardView({ onNav, onOpen, onDelete, onDeleteMany, s
             font: 'var(--font-label)', color: 'var(--accent)', letterSpacing: '0.08em',
             textTransform: 'uppercase', fontSize: 'var(--text-xs)', marginBottom: 6,
           }}>
-            Signed in as {user?.email || 'your account'}
+            Signed in as {user?.username ? `@${user.username}` : 'your account'}
           </div>
           <h1 style={{ fontSize: 'var(--text-xl)', margin: 0 }}>Your scans</h1>
         </div>

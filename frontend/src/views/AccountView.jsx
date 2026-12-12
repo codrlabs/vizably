@@ -40,7 +40,9 @@ export default function AccountView({ onSignOut, onExport, user, shellUser, prov
   const storageLabel = user?.storage?.full_name || pv.dest
   const displayUser = shellUser || {
     name: user?.displayName || user?.username || 'User',
+    username: user?.username || '',
     email: user?.email || '',
+    avatarUrl: user?.avatarUrl || null,
   }
 
   const Section = ({ title, desc, children }) => (
@@ -87,15 +89,19 @@ export default function AccountView({ onSignOut, onExport, user, shellUser, prov
         <Section title="Profile" desc={`Pulled from your ${pv.name} account.`}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 16, background: 'var(--bg-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)' }}>
             <span style={{ flexShrink: 0, display: 'inline-flex' }}>{provider === 'google' ? GoogleMark(20) : Ico('Github', 20)}</span>
+            {displayUser.avatarUrl && (
+              <img src={displayUser.avatarUrl} alt="" width={32} height={32} style={{ borderRadius: '50%', flexShrink: 0 }} />
+            )}
             <div style={{ flex: 1 }}>
               <div style={{ font: 'var(--font-label)', color: 'var(--text-strong)' }}>Connected with {pv.name}</div>
-              <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>{displayUser.email}</div>
+              {displayUser.username && (
+                <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>@{displayUser.username}</div>
+              )}
             </div>
             <Button variant="ghost" size="sm" onClick={onSignOut}>Disconnect</Button>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <Input label="Name" defaultValue={displayUser.name} iconLeft={Ico('User', 17)} readOnly />
-            <Input label="Email" type="email" defaultValue={displayUser.email} iconLeft={Ico('Mail', 17)} readOnly />
           </div>
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '12px 0 0', lineHeight: 1.45 }}>
             Profile fields come from {pv.name} and update when you reconnect.
