@@ -40,6 +40,21 @@ describe('DashboardView', () => {
     expect(onNav).toHaveBeenCalledWith('landing')
   })
 
+  it('shows the GitHub username instead of an empty email', () => {
+    render(
+      <DashboardView
+        onNav={vi.fn()}
+        onOpen={vi.fn()}
+        saved={[]}
+        provider="github"
+        user={{ username: 'sam', email: '' }}
+        storage={{ full_name: 'sam/vizably-scans' }}
+      />,
+    )
+
+    expect(screen.getByText(/signed in as @sam/i)).toBeInTheDocument()
+  })
+
   it('lists saved scans and opens one on click', () => {
     const onOpen = vi.fn()
     render(
