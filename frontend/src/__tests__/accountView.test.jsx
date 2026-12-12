@@ -18,13 +18,14 @@ describe('AccountView', () => {
       <AccountView
         onSignOut={vi.fn()}
         user={USER}
-        shellUser={{ name: 'Sam', email: 'sam@example.com' }}
+        shellUser={{ name: 'Sam', username: 'sam', email: 'sam@example.com' }}
         provider="github"
       />,
     )
 
     expect(screen.getByText(/connected with github/i)).toBeInTheDocument()
-    expect(screen.getByText('sam@example.com')).toBeInTheDocument()
+    expect(screen.getByText('@sam')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument()
     expect(screen.getByText(/saved scans · 3/i)).toBeInTheDocument()
   })
 
